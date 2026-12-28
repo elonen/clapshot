@@ -12,10 +12,12 @@ export function timecodeToSeconds(tc: string, fps = 25): number {
     }
 
     // Parse HH:MM:SS:FF format
-    const edlMatch = tc.match(/^(\d{2}):(\d{2}):(\d{2}):(\d{2})$/);
+    const edlMatch = tc.match(/^(\d{2}):(\d{2}):(\d{2}):(\d{2,3})$/);
     if (edlMatch) {
         const [, hh, mm, ss, ff] = edlMatch.map(Number);
         const rate = Number.isFinite(fps) && fps > 0 ? fps : 25;
+        // The player emits a third frame digit at high frame rates.
+        if (edlMatch[4].length === 3 && (ff < 100 || ff >= rate)) return 0;
         return hh * 3600 + mm * 60 + ss + ff / rate;
     }
 

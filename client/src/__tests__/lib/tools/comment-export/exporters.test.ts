@@ -348,6 +348,26 @@ describe('Comment Exporters', () => {
             });
         }
 
+        it('reads three-digit frame numbers at 120 fps', () => {
+            const ctx = createMockContext({
+                fps: 120,
+                comments: [{ timecode: '00:00:18:105', text: 'Marker', hasDrawing: false }],
+            });
+            expect(csvExporter.export(ctx, {})).toContain(',18.88,');
+            expect(JSON.parse(otioNotesExporter.export(ctx, {})).sequence.notes[0].time).toBe(18.875);
+            expect(srtExporter.export(ctx, {})).toContain('00:00:18,875 --> 00:00:21,875');
+        });
+
+        it('rejects three-digit frame fields outside the player range', () => {
+            for (const timecode of ['00:00:18:099', '00:00:18:120']) {
+                const ctx = createMockContext({
+                    fps: 120,
+                    comments: [{ timecode, text: 'Marker', hasDrawing: false }],
+                });
+                expect(JSON.parse(otioNotesExporter.export(ctx, {})).sequence.notes[0].time).toBe(0);
+            }
+        });
+
         it('rounds fractional rates to milliseconds and carries the end time into the next minute', () => {
             const ctx = createMockContext({
                 fps: 24000 / 1001,
