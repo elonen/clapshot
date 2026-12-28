@@ -1,7 +1,7 @@
 /**
  * Converts timecode "HH:MM:SS.mmm" or "HH:MM:SS:FF" to seconds.
  */
-export function timecodeToSeconds(tc: string): number {
+export function timecodeToSeconds(tc: string, fps = 25): number {
     if (!tc) return 0;
 
     // Parse HH:MM:SS.mmm format
@@ -15,8 +15,8 @@ export function timecodeToSeconds(tc: string): number {
     const edlMatch = tc.match(/^(\d{2}):(\d{2}):(\d{2}):(\d{2})$/);
     if (edlMatch) {
         const [, hh, mm, ss, ff] = edlMatch.map(Number);
-        // Assume 25fps
-        return hh * 3600 + mm * 60 + ss + ff / 25;
+        const rate = Number.isFinite(fps) && fps > 0 ? fps : 25;
+        return hh * 3600 + mm * 60 + ss + ff / rate;
     }
 
     return 0;
