@@ -77,7 +77,7 @@ export const csvExporter: CommentExporter = {
                 c.username || '',
                 text,
                 formatTimecode(c.timecode),
-                timecodeToSeconds(c.timecode).toFixed(2),
+                timecodeToSeconds(c.timecode, ctx.fps).toFixed(2),
                 c.created ? c.created.toISOString() : '',
                 c.hasDrawing ? 'Yes' : 'No',
             ];

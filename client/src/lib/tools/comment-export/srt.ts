@@ -1,28 +1,13 @@
 import type { CommentExporter, ExportContext } from './types';
+import { timecodeToSeconds } from '@/lib/timecodeUtils';
 
-/**
- * Converts timecode "HH:MM:SS.mmm" to SRT format "HH:MM:SS,mmm"
- */
-function timecodeToSRT(tc: string): string {
-    if (!tc) return "00:00:00,000";
-
-    // Parse HH:MM:SS.mmm format
-    const match = tc.match(/^(\d{2}):(\d{2}):(\d{2})\.(\d{3})$/);
-    if (match) {
-        const [, hh, mm, ss, ms] = match;
-        return `${hh}:${mm}:${ss},${ms}`;
-    }
-
-    // Parse HH:MM:SS:FF format (EDL style) - convert to approximate milliseconds
-    const edlMatch = tc.match(/^(\d{2}):(\d{2}):(\d{2}):(\d{2})$/);
-    if (edlMatch) {
-        const [, hh, mm, ss, ff] = edlMatch;
-        // Assume 25fps for frame-to-ms conversion
-        const ms = Math.round((parseInt(ff) / 25) * 1000).toString().padStart(3, '0');
-        return `${hh}:${mm}:${ss},${ms}`;
-    }
-
-    return "00:00:00,000";
+function timecodeToSRT(tc: string, fps: number): string {
+    const totalMs = Math.round(timecodeToSeconds(tc, fps) * 1000);
+    const hours = Math.floor(totalMs / 3600000);
+    const minutes = Math.floor(totalMs / 60000) % 60;
+    const seconds = Math.floor(totalMs / 1000) % 60;
+    const clock = [hours, minutes, seconds].map(n => String(n).padStart(2, '0')).join(':');
+    return clock + ',' + String(totalMs % 1000).padStart(3, '0');
 }
 
 /**
@@ -67,7 +52,7 @@ export const srtExporter: CommentExporter = {
         const lines: string[] = [];
 
         ctx.comments.forEach((c, i) => {
-            const startTc = timecodeToSRT(c.timecode);
+            const startTc = timecodeToSRT(c.timecode, ctx.fps);
             const endTc = addSeconds(startTc, duration);
 
             let text = c.text;

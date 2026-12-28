@@ -15,7 +15,7 @@ export const otioNotesExporter: CommentExporter = {
 
             return {
                 comment: text,
-                time: timecodeToSeconds(c.timecode),
+                time: timecodeToSeconds(c.timecode, ctx.fps),
             };
         });
 

@@ -335,6 +335,69 @@ describe('Comment Exporters', () => {
         });
     });
 
+    describe('frame timecodes', () => {
+        for (const [fps, frame] of [[24, 12], [30, 15], [60, 30]]) {
+            it(`uses the media rate for a half-second marker at ${fps} fps`, () => {
+                const ctx = createMockContext({
+                    fps,
+                    comments: [{ timecode: `00:00:18:${frame}`, text: 'Marker', hasDrawing: false }],
+                });
+                expect(csvExporter.export(ctx, {})).toContain(',18.50,');
+                expect(JSON.parse(otioNotesExporter.export(ctx, {})).sequence.notes[0].time).toBe(18.5);
+                expect(srtExporter.export(ctx, {})).toContain('00:00:18,500 --> 00:00:21,500');
+            });
+        }
+
+        it('reads three-digit frame numbers at 120 fps', () => {
+            const ctx = createMockContext({
+                fps: 120,
+                comments: [{ timecode: '00:00:18:105', text: 'Marker', hasDrawing: false }],
+            });
+            expect(csvExporter.export(ctx, {})).toContain(',18.88,');
+            expect(JSON.parse(otioNotesExporter.export(ctx, {})).sequence.notes[0].time).toBe(18.875);
+            expect(srtExporter.export(ctx, {})).toContain('00:00:18,875 --> 00:00:21,875');
+        });
+
+        it('rejects three-digit frame fields outside the player range', () => {
+            for (const timecode of ['00:00:18:099', '00:00:18:120']) {
+                const ctx = createMockContext({
+                    fps: 120,
+                    comments: [{ timecode, text: 'Marker', hasDrawing: false }],
+                });
+                expect(JSON.parse(otioNotesExporter.export(ctx, {})).sequence.notes[0].time).toBe(0);
+            }
+        });
+
+        it('rounds fractional rates to milliseconds and carries the end time into the next minute', () => {
+            const ctx = createMockContext({
+                fps: 24000 / 1001,
+                comments: [{ timecode: '00:00:59:23', text: 'Marker', hasDrawing: false }],
+            });
+            expect(srtExporter.export(ctx, {})).toContain('00:00:59,959 --> 00:01:02,959');
+            expect(JSON.parse(otioNotesExporter.export(ctx, {})).sequence.notes[0].time).toBeCloseTo(59.959292, 5);
+        });
+
+        it('falls back to 25 fps when the supplied rate is invalid', () => {
+            for (const fps of [0, -1, NaN, Infinity]) {
+                const ctx = createMockContext({
+                    fps,
+                    comments: [{ timecode: '00:00:01:12', text: 'Marker', hasDrawing: false }],
+                });
+                expect(csvExporter.export(ctx, {})).toContain(',1.48,');
+                expect(srtExporter.export(ctx, {})).toContain('00:00:01,480 --> 00:00:04,480');
+            }
+        });
+
+        it('keeps millisecond timecodes independent of frame rate', () => {
+            const ctx = createMockContext({
+                fps: 60,
+                comments: [{ timecode: '00:00:18.125', text: 'Marker', hasDrawing: false }],
+            });
+            expect(JSON.parse(otioNotesExporter.export(ctx, {})).sequence.notes[0].time).toBe(18.125);
+            expect(srtExporter.export(ctx, {})).toContain('00:00:18,125 --> 00:00:21,125');
+        });
+    });
+
     describe('common behavior', () => {
         const allExporters = [
             resolveEdlExporter,

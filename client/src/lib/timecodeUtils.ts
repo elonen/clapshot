@@ -1,7 +1,7 @@
 /**
  * Converts timecode "HH:MM:SS.mmm" or "HH:MM:SS:FF" to seconds.
  */
-export function timecodeToSeconds(tc: string): number {
+export function timecodeToSeconds(tc: string, fps = 25): number {
     if (!tc) return 0;
 
     // Parse HH:MM:SS.mmm format
@@ -12,11 +12,13 @@ export function timecodeToSeconds(tc: string): number {
     }
 
     // Parse HH:MM:SS:FF format
-    const edlMatch = tc.match(/^(\d{2}):(\d{2}):(\d{2}):(\d{2})$/);
+    const edlMatch = tc.match(/^(\d{2}):(\d{2}):(\d{2}):(\d{2,3})$/);
     if (edlMatch) {
         const [, hh, mm, ss, ff] = edlMatch.map(Number);
-        // Assume 25fps
-        return hh * 3600 + mm * 60 + ss + ff / 25;
+        const rate = Number.isFinite(fps) && fps > 0 ? fps : 25;
+        // The player emits a third frame digit at high frame rates.
+        if (edlMatch[4].length === 3 && (ff < 100 || ff >= rate)) return 0;
+        return hh * 3600 + mm * 60 + ss + ff / rate;
     }
 
     return 0;
