@@ -24,14 +24,14 @@ export function getExporterById(id: string): CommentExporter | undefined {
 
 /**
  * Groups comments by merging replies into their parent comments.
- * - Replies are appended to parent text with " // " separator
+ * - Descendants are appended in thread order to the root text with " // " separator
  * - Reply drawings are marked with [has drawing] in the merged text
  * - Untimed comments get empty timecode (handled by exporters as time 0)
  * - Results are sorted by timecode
  */
 export function groupComments(comments: IndentedComment[]): ExportedComment[] {
     const parentMap = new Map<string, ExportedComment>();
-    const replyMap = new Map<string, string[]>(); // parentId -> reply texts
+    const replyMap = new Map<string, { id: string; text: string }[]>();
 
     // First pass: collect all comments and identify parents vs replies
     for (const ic of comments) {
@@ -52,22 +52,28 @@ export function groupComments(comments: IndentedComment[]): ExportedComment[] {
             }
             let replyText = c.comment || "";
             if (c.drawing) replyText += " [has drawing]";
-            replyMap.get(c.parentId)!.push(replyText);
+            replyMap.get(c.parentId)!.push({ id: c.id, text: replyText });
         }
     }
 
     // Second pass: merge replies into parents
     const result: ExportedComment[] = [];
     for (const [id, grouped] of parentMap) {
-        const replies = replyMap.get(id) || [];
-        let fullText = grouped.text;
-        if (replies.length > 0) {
-            fullText += " // " + replies.join(" // ");
+        // Visit each reply before its children, preserving sibling order.
+        const parts = [grouped.text];
+        const seen = new Set([id]);
+        const pending = (replyMap.get(id) ?? []).slice().reverse();
+        while (pending.length) {
+            const reply = pending.pop()!;
+            if (seen.has(reply.id)) continue;
+            seen.add(reply.id);
+            parts.push(reply.text);
+            const children = replyMap.get(reply.id) ?? [];
+            for (let i = children.length - 1; i >= 0; --i) {
+                pending.push(children[i]);
+            }
         }
-        result.push({
-            ...grouped,
-            text: fullText,
-        });
+        result.push({ ...grouped, text: parts.join(" // ") });
     }
 
     // Sort by timecode (empty/untimed first, then by timecode string)

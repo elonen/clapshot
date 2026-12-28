@@ -519,6 +519,40 @@ describe('groupComments', () => {
             expect(result[0].text).toBe('Parent // Reply 1 // Reply 2');
         });
 
+        it('keeps nested replies in thread order under their root marker', () => {
+            const comments = [
+                createIndentedComment({ id: 'a', comment: 'Opening', timecode: '00:00:18:12' }),
+                createIndentedComment({ id: 'b', parentId: 'a', comment: 'Shorter' }),
+                createIndentedComment({ id: 'c', parentId: 'b', comment: 'Approved', drawing: 'image' }),
+                createIndentedComment({ id: 'd', parentId: 'a', comment: 'Thanks' }),
+            ];
+            const result = groupComments(comments);
+
+            expect(result.length).toBe(1);
+            expect(result[0].timecode).toBe('00:00:18:12');
+            expect(result[0].text).toBe('Opening // Shorter // Approved [has drawing] // Thanks');
+        });
+
+        it('keeps a nested reply received before its parent', () => {
+            const comments = [
+                createIndentedComment({ id: 'c', parentId: 'b', comment: 'Approved' }),
+                createIndentedComment({ id: 'a', comment: 'Opening' }),
+                createIndentedComment({ id: 'b', parentId: 'a', comment: 'Shorter' }),
+            ];
+            expect(groupComments(comments)[0].text).toBe('Opening // Shorter // Approved');
+        });
+
+        it('keeps a discussion on its own marker and stops at a repeated id', () => {
+            const comments = [
+                createIndentedComment({ id: 'a', comment: 'First', timecode: '00:00:01:00' }),
+                createIndentedComment({ id: 'b', parentId: 'a', comment: 'Reply' }),
+                createIndentedComment({ id: 'c', parentId: 'b', comment: 'Decision' }),
+                createIndentedComment({ id: 'b', parentId: 'c', comment: 'Reply' }),
+                createIndentedComment({ id: 'd', comment: 'Next', timecode: '00:00:02:00' }),
+            ];
+            expect(groupComments(comments).map(c => c.text)).toEqual(['First // Reply // Decision', 'Next']);
+        });
+
         it('should not include orphaned replies (parent not in list)', () => {
             const comments = [
                 createIndentedComment({ id: 'reply-1', parentId: 'missing-parent', comment: 'Orphan' }),
